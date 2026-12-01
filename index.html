@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Signal Box</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&family=IBM+Plex+Mono:wght@400;600&family=Chakra+Petch:wght@600;700&display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+
+/* Standalone Signal Box. Layout: one hardware panel — amber LCD readout on top, keycap grid for requests, rotary-style mood row, then the log. Deliberately single dark look (a lit control box). */
+:root{
+  --case:#1d1b22; --plate:#26232c; --plate-hi:#322e39; --edge:#0f0e12;
+  --lcd:#2a1d0c; --lcd-ink:#ffb347; --lcd-dim:#9a6a2a;
+  --ink:#ece6f2; --ink-dim:#a49cae;
+  --k-rose:#ff6f91; --k-teal:#3fd0c0; --k-amber:#ffb347; --k-violet:#a98bff; --k-lime:#b5e05a; --k-sky:#64b5ff;
+  --urgent:#ff4d4d; --ok:#59d98e;
+  --f-lcd:"VT323",ui-monospace,monospace;
+  --f-key:"Chakra Petch","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+html,body{background:var(--case);color:var(--ink)}
+body{font-family:var(--f-body);font-size:14px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--f-key);font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:15px;display:flex;align-items:center;gap:10px}
+.led{width:10px;height:10px;border-radius:50%;background:var(--ink-dim);box-shadow:0 0 0 2px var(--edge)}
+.led.on{background:var(--ok);box-shadow:0 0 10px var(--ok),0 0 0 2px var(--edge)}
+.led.warn{background:var(--k-amber);box-shadow:0 0 10px var(--k-amber),0 0 0 2px var(--edge)}
+.tabs{display:flex;gap:6px;background:var(--edge);padding:4px;border-radius:8px}
+.tabs button{font:600 12px var(--f-key);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);background:transparent;border:0;padding:7px 12px;border-radius:5px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--plate-hi);color:var(--ink)}
+.panel{background:linear-gradient(180deg,var(--plate-hi),var(--plate));border:1px solid var(--edge);border-radius:14px;padding:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:16px;min-width:0}
+.screw{position:relative}
+.label{font:600 11px var(--f-key);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-dim)}
+.lcd{background:var(--lcd);border:3px solid var(--edge);border-radius:8px;padding:12px 14px;font-family:var(--f-lcd);color:var(--lcd-ink);text-shadow:0 0 6px rgba(255,179,71,.45);box-shadow:inset 0 0 24px rgba(0,0,0,.6);min-height:92px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0}
+.lcd .big{font-size:34px;line-height:1;overflow-wrap:anywhere}
+.lcd .small{font-size:20px;color:var(--lcd-dim);overflow-wrap:anywhere}
+.lcd .row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.blink{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:560px){.keys{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.key{--c:var(--k-amber);position:relative;font:700 14px/1.15 var(--f-key);letter-spacing:.06em;text-transform:uppercase;color:#1a1418;background:var(--c);border:0;border-radius:10px;padding:18px 8px 14px;min-height:78px;cursor:pointer;box-shadow:0 6px 0 color-mix(in srgb,var(--c) 45%,#000),0 8px 14px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.35);transition:transform .06s,box-shadow .06s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+.key small{font:600 10px var(--f-body);letter-spacing:.04em;text-transform:none;opacity:.7}
+.key:active,.key.pressed{transform:translateY(5px);box-shadow:0 1px 0 color-mix(in srgb,var(--c) 45%,#000),0 2px 6px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.3)}
+.key:focus-visible,.mood:focus-visible,.tabs button:focus-visible,.btn:focus-visible,.toggle:focus-visible{outline:2px solid var(--lcd-ink);outline-offset:3px}
+.key.sent::after{content:"SENT";position:absolute;top:6px;right:8px;font:600 9px var(--f-body);letter-spacing:.1em}
+.moods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:560px){.moods{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mood{--c:var(--k-violet);font:600 13px var(--f-key);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--edge);border:1px solid #000;border-radius:999px;padding:10px 12px;cursor:pointer;display:flex;align-items:center;gap:10px;min-width:0}
+.mood .dot{flex:none;width:10px;height:10px;border-radius:50%;background:#3a3540}
+.mood[aria-pressed="true"]{border-color:var(--c);color:var(--c)}
+.mood[aria-pressed="true"] .dot{background:var(--c);box-shadow:0 0 10px var(--c)}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:stretch}
+.note{flex:1 1 260px;min-width:0;display:flex;align-items:center;gap:8px;background:var(--lcd);border:3px solid var(--edge);border-radius:8px;padding:6px 12px;font-family:var(--f-lcd);font-size:22px;color:var(--lcd-ink)}
+.note input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--lcd-ink);font:inherit}
+.note input::placeholder{color:var(--lcd-dim)}
+.toggle{display:flex;align-items:center;gap:10px;background:var(--edge);border:1px solid #000;border-radius:8px;padding:8px 14px;cursor:pointer;font:600 12px var(--f-key);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim)}
+.toggle .sw{width:34px;height:18px;border-radius:9px;background:#3a3540;position:relative;transition:background .15s}
+.toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--ink);transition:left .15s}
+.toggle[aria-pressed="true"]{color:var(--urgent)}
+.toggle[aria-pressed="true"] .sw{background:var(--urgent)}
+.toggle[aria-pressed="true"] .sw::after{left:18px}
+.btn{font:600 12px var(--f-key);letter-spacing:.12em;text-transform:uppercase;border-radius:7px;border:1px solid #000;background:var(--plate-hi);color:var(--ink);padding:9px 12px;cursor:pointer}
+.btn.go{background:var(--ok);color:#0e1a12}
+.btn.no{background:var(--edge);color:var(--ink-dim)}
+.btn:disabled{opacity:.45;cursor:default}
+.log{display:flex;flex-direction:column;gap:8px}
+.entry{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--edge);border-radius:8px;padding:10px 12px;border-left:4px solid var(--c,var(--k-amber))}
+.entry.urgent{box-shadow:0 0 0 1px var(--urgent)}
+.entry .t{font-family:var(--f-lcd);font-size:20px;color:var(--lcd-dim);font-variant-numeric:tabular-nums}
+.entry .what{min-width:0}
+.entry .what b{font:700 14px var(--f-key);letter-spacing:.06em;text-transform:uppercase}
+.entry .what p{margin:2px 0 0;color:var(--ink-dim);overflow-wrap:anywhere}
+.entry .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font:600 10px var(--f-body);letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;border-radius:4px;background:var(--plate-hi);color:var(--ink-dim);white-space:nowrap}
+.chip.onit{background:var(--ok);color:#0e1a12}
+.chip.cant{background:#4a3a3a;color:#ffc9c9}
+.chip.urg{background:var(--urgent);color:#fff}
+@media (max-width:560px){.entry{grid-template-columns:56px minmax(0,1fr)}.entry .acts{grid-column:1/-1;justify-content:flex-start}}
+.empty{color:var(--ink-dim);padding:14px;border:1px dashed #3a3540;border-radius:8px;line-height:1.5}
+.status{font-size:12px;color:var(--ink-dim);line-height:1.5}
+.setup{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.setup p{margin:0;max-width:52ch;color:var(--ink-dim);line-height:1.5}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--lcd);color:var(--lcd-ink);font-family:var(--f-lcd);font-size:22px;padding:8px 16px;border:2px solid var(--edge);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:reduce){.blink{animation:none}.key,.toggle .sw,.toggle .sw::after{transition:none}}
+
+
+.entry .dir{font:600 10px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim);margin-right:6px}
+.entry.in{background:#120f16}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:560px){.two{grid-template-columns:minmax(0,1fr)}}
+.lcd .mid{font-size:26px;line-height:1;overflow-wrap:anywhere}
+
+.notice{background:#3a1f12;border:1px solid var(--k-amber);color:var(--ink);border-radius:10px;padding:12px 14px;line-height:1.5}.notice b{color:var(--k-amber)}
+.plain{margin:0;color:var(--ink-dim);line-height:1.55;max-width:60ch}
+.links{display:flex;flex-direction:column;gap:14px}
+.copyrow{display:flex;flex-direction:column;gap:6px;min-width:0}
+.copyline{display:flex;gap:8px;align-items:center;min-width:0}
+.copyline code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;background:var(--edge);border-radius:6px;padding:9px 10px;font:13px var(--f-body);color:var(--lcd-ink)}
+.steps{display:flex;flex-direction:column;gap:8px;background:var(--edge);border-radius:10px;padding:14px}
+.steps ol{margin:0;padding-left:20px;line-height:1.7;color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="notice" id="notice" hidden></div>
+
+  <!-- SETUP (no pairing key yet) -->
+  <section id="setup" class="wrap" hidden>
+    <header><div class="brand"><span class="led on"></span>Signal Box</div></header>
+    <div class="panel">
+      <div class="lcd"><div class="small">SETUP</div><div class="big">PAIR TWO CONSOLES<span class="blink">_</span></div><div class="small">One secret link for each of you.</div></div>
+      <p class="plain">Tap the button to make your private box. You get two links, one for each of you. The secret is in the link itself, so only share each link with its owner.</p>
+      <button class="btn go" id="btn-create">Create our box</button>
+      <div id="links" hidden class="links"></div>
+    </div>
+  </section>
+
+  <!-- CONSOLE -->
+  <section id="console" class="wrap" hidden>
+    <header>
+      <div class="brand"><span class="led" id="led"></span><span id="brand-text">Signal Box</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="btn-sound" aria-pressed="false">Sound: off</button>
+        <button class="btn" id="btn-phone">Phone alerts</button>
+      </div>
+    </header>
+
+    <div class="panel" id="phone-panel" hidden></div>
+
+    <div class="panel">
+      <div class="lcd" aria-live="polite">
+        <div class="row"><span class="small" id="lcd-partner">FROM HIM</span><span class="small" id="lcd-clock">--:--</span></div>
+        <div class="mid" id="lcd-mood">MOOD: --</div>
+        <div class="big" id="lcd-readout">--<span class="blink">_</span></div>
+        <div class="small" id="lcd-sub">Connecting…</div>
+      </div>
+      <div class="controls">
+        <label class="note" for="note"><span aria-hidden="true">&gt;</span><input id="note" maxlength="140" placeholder="add a note (optional)" autocomplete="off"></label>
+        <button class="toggle" id="urgent" aria-pressed="false"><span class="sw" aria-hidden="true"></span>Urgent</button>
+      </div>
+      <div class="label" id="keys-label">Send</div>
+      <div class="keys" id="keys"></div>
+    </div>
+
+    <div class="panel">
+      <div class="label" id="mood-label">Your mood</div>
+      <div class="moods" id="moods"></div>
+    </div>
+
+    <div class="panel">
+      <div class="label">Signals (last 12 hours)</div>
+      <div class="log" id="log"><div class="empty">Connecting to the box…</div></div>
+    </div>
+    <p class="status" id="status"></p>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const NTFY="https://ntfy.sh";
+const SIDES={
+  her:{name:"Her",partner:"him",partnerName:"him",partnerLabel:"Him",keys:[
+    {code:"food",label:"Food",hint:"I'm hungry",c:"--k-amber"},
+    {code:"call",label:"Call me",hint:"when you can",c:"--k-teal"},
+    {code:"hug",label:"Hug",hint:"I need one",c:"--k-rose"},
+    {code:"come",label:"Come over",hint:"please",c:"--k-violet"},
+    {code:"text",label:"Text me",hint:"just check in",c:"--k-sky"},
+    {code:"coffee",label:"Coffee",hint:"or boba",c:"--k-amber"},
+    {code:"pickup",label:"Pick me up",hint:"I'll send where",c:"--k-lime"},
+    {code:"help",label:"Help",hint:"need a hand",c:"--k-rose"},
+    {code:"missyou",label:"Miss you",hint:"that's all",c:"--k-rose"},
+    {code:"date",label:"Date night",hint:"plan something",c:"--k-violet"},
+    {code:"vent",label:"Need to vent",hint:"just listen",c:"--k-teal"},
+    {code:"proud",label:"Proud of you",hint:"sending love",c:"--k-lime"},
+  ]},
+  him:{name:"His",partner:"her",partnerName:"her",partnerLabel:"Her",keys:[
+    {code:"omw",label:"On my way",hint:"see you soon",c:"--k-lime"},
+    {code:"call",label:"Call me",hint:"when you can",c:"--k-teal"},
+    {code:"hug",label:"Hug",hint:"I need one",c:"--k-rose"},
+    {code:"foodq",label:"Food?",hint:"want anything",c:"--k-amber"},
+    {code:"late",label:"Running late",hint:"sorry",c:"--k-amber"},
+    {code:"busy",label:"Busy now",hint:"back soon",c:"--k-sky"},
+    {code:"hang",label:"Wanna hang?",hint:"free tonight",c:"--k-violet"},
+    {code:"thinking",label:"Thinking of you",hint:"right now",c:"--k-rose"},
+    {code:"missyou",label:"Miss you",hint:"that's all",c:"--k-rose"},
+    {code:"date",label:"Date night",hint:"I'll plan it",c:"--k-violet"},
+    {code:"goodnight",label:"Good night",hint:"sleep well",c:"--k-sky"},
+    {code:"proud",label:"Proud of you",hint:"sending love",c:"--k-lime"},
+  ]},
+};
+const MOODS=[
+  {code:"happy",label:"Happy",c:"--k-lime"},{code:"loving",label:"Loving",c:"--k-rose"},
+  {code:"chill",label:"Chill",c:"--k-sky"},{code:"tired",label:"Tired",c:"--k-violet"},
+  {code:"hungry",label:"Hungry",c:"--k-amber"},{code:"stressed",label:"Stressed",c:"--k-amber"},
+  {code:"sad",label:"Sad",c:"--k-sky"},{code:"grumpy",label:"Grumpy",c:"--k-rose"},
+];
+const allKeys={};for(const s of Object.values(SIDES))for(const k of s.keys)allKeys[k.code]=k;
+const moodBy=Object.fromEntries(MOODS.map(m=>[m.code,m]));
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const hhmm=ts=>new Date(ts).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);if(m<1)return"just now";if(m<60)return m+"m ago";const h=Math.round(m/60);return h+"h ago"};
+function toast(msg){const t=$("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2600)}
+function status(msg){$("status").textContent=msg||""}
+function readout(big,sub){const r=$("lcd-readout");r.textContent=big;r.append(el("span","blink","_"));$("lcd-sub").textContent=sub}
+function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}
+function load(k){try{return localStorage.getItem(k)}catch{return null}}
+
+// ----- pairing: the secret key lives in the link's #hash, never in this file -----
+const params=new URLSearchParams(location.hash.slice(1));
+let KEY=params.get("k")||load("sb-k"), side=params.get("me")||load("sb-me");
+if(!/^[a-z0-9]{20,64}$/.test(KEY||"")||!SIDES[side]){KEY=null;side=null}
+const topic=(what)=>`sb-${KEY}-${what}`;           // what: log | her | him
+const linkFor=(s)=>location.origin+location.pathname+`#k=${KEY}&me=${s}`;
+function newKey(){const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,b=>"abcdefghijklmnopqrstuvwxyz234567"[b&31]+"abcdefghijklmnopqrstuvwxyz234567"[b>>3&31]).join("")}
+
+function copyRow(label,value){
+  const row=el("div","copyrow");row.append(el("div","label",label));
+  const line=el("div","copyline");const code=el("code",null,value);const b=el("button","btn","Copy");
+  b.onclick=async()=>{try{await navigator.clipboard.writeText(value);toast("Copied")}catch{const r=document.createRange();r.selectNodeContents(code);const s=getSelection();s.removeAllRanges();s.addRange(r);toast("Selected. Copy it now.")}};
+  line.append(code,b);row.append(line);return row;
+}
+function phoneSteps(s){
+  const box=el("div","steps");
+  box.append(el("div","label",(s==="her"?"Her":"His")+" phone"));
+  const ol=el("ol");
+  [["Install the free ","ntfy"," app (App Store or Google Play)."],
+   ["Open it, tap ","+"," (Subscribe to topic)."],
+   ["Paste this topic name, leave the server as ntfy.sh, and tap ","Subscribe","."],
+   ["Allow notifications when your phone asks."]].forEach(parts=>{const li=el("li");parts.forEach((p,i)=>li.append(i%2?el("b",null,p):document.createTextNode(p)));ol.append(li)});
+  box.append(ol,copyRow("Topic to subscribe to",topic(s)));
+  return box;
+}
+
+if(!KEY){
+  $("setup").hidden=false;
+  $("btn-create").onclick=()=>{
+    KEY=newKey();
+    const L=$("links");L.replaceChildren();L.hidden=false;
+    L.append(copyRow("His link (open this on your phone)",linkFor("him")),copyRow("Her link (send this to her)",linkFor("her")));
+    L.append(el("p","plain","Each link opens that person's console. Then each of you follows the phone steps below."));
+    L.append(phoneSteps("him"),phoneSteps("her"));
+    $("btn-create").hidden=true;
+  };
+}else{
+  store("sb-k",KEY);store("sb-me",side);
+  $("console").hidden=false;
+  startConsole();
+}
+
+function startConsole(){
+  const S=SIDES[side], P=SIDES[S.partner];
+  let events=[], urgent=false, soundOn=false, seen=new Set(), live=false;
+  document.title="Signal Box";
+  $("brand-text").textContent=S.name+" console";
+  $("lcd-partner").textContent="FROM "+S.partnerLabel.toUpperCase();
+  $("keys-label").textContent="Send to "+S.partnerName;
+  $("mood-label").textContent="Your mood ("+S.partnerName+" sees this)";
+  for(const r of S.keys){
+    const b=el("button","key");b.style.setProperty("--c",`var(${r.c})`);
+    b.append(el("span",null,r.label),el("small",null,r.hint));
+    b.onclick=()=>sendRequest(r,b);$("keys").append(b);
+  }
+  for(const m of MOODS){
+    const b=el("button","mood");b.style.setProperty("--c",`var(${m.c})`);b.dataset.code=m.code;b.setAttribute("aria-pressed","false");
+    b.append(el("span","dot"),el("span",null,m.label));b.onclick=()=>setMood(m);$("moods").append(b);
+  }
+  $("urgent").onclick=()=>{urgent=!urgent;$("urgent").setAttribute("aria-pressed",urgent)};
+  $("btn-sound").onclick=()=>{soundOn=!soundOn;$("btn-sound").textContent="Sound: "+(soundOn?"on":"off");$("btn-sound").setAttribute("aria-pressed",soundOn);if(soundOn)beep()};
+  $("btn-phone").onclick=()=>{
+    const p=$("phone-panel");
+    if(!p.hidden){p.hidden=true;return}
+    p.replaceChildren(el("div","label","Phone alerts"),el("p","plain","Get a banner on your phone each time "+S.partnerName+" sends something, even with this page closed."),phoneSteps(side),copyRow("Your console link (bookmark it)",linkFor(side)),copyRow(S.partnerLabel+"'s console link",linkFor(S.partner)));
+    p.hidden=false;
+  };
+  setInterval(()=>{$("lcd-clock").textContent=hhmm(Date.now());render()},30000);
+  $("lcd-clock").textContent=hhmm(Date.now());
+
+  let actx=null;
+  function beep(urg){try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.type="square";o.frequency.value=urg?1040:740;g.gain.value=.05;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+(urg?.45:.18))}catch{}}
+
+  async function publish(body){
+    const r=await fetch(NTFY+"/",{method:"POST",body:JSON.stringify(body)});
+    if(!r.ok)throw new Error("ntfy "+r.status);
+  }
+  async function emit(ev,banner){
+    ev.id=ev.id||Math.random().toString(36).slice(2,10);ev.side=side;ev.at=Date.now();
+    await publish({topic:topic("log"),message:JSON.stringify(ev)});
+    ingest(ev);render();
+    if(banner){publish({topic:topic(S.partner),title:"Signal Box",message:banner.text,priority:banner.priority||4,tags:banner.tags||["bell"],click:linkFor(S.partner)}).catch(()=>toast("Sent, but the phone alert didn't go out."))}
+  }
+  async function sendRequest(r,btn){
+    const note=$("note").value.trim();btn.disabled=true;
+    try{
+      await emit({t:"req",code:r.code,label:r.label,note,urgent},{text:(urgent?"URGENT: ":"")+S.name.replace("His","Him")+": "+r.label+(note?" — "+note:""),priority:urgent?5:4,tags:urgent?["rotating_light"]:["bell"]});
+      toast(r.label+" sent");btn.classList.add("sent");setTimeout(()=>btn.classList.remove("sent"),2500);
+      $("note").value="";urgent=false;$("urgent").setAttribute("aria-pressed","false");
+    }catch{toast("Couldn't send. Check your connection.")}
+    finally{btn.disabled=false}
+  }
+  async function setMood(m){
+    try{await emit({t:"mood",code:m.code,label:m.label},{text:S.name.replace("His","Him")+" mood: "+m.label,priority:3,tags:["thought_balloon"]});toast("Mood set: "+m.label)}
+    catch{toast("Couldn't set mood.")}
+  }
+  async function answer(req,st){
+    try{await emit({t:"ans",ref:req.id,status:st},{text:S.name.replace("His","Him")+": "+(st==="onit"?"On it":"Can't now")+" ("+req.label+")",priority:3,tags:[st==="onit"?"white_check_mark":"x"]})}
+    catch{toast("Couldn't send your answer.")}
+  }
+
+  function ingest(ev){
+    if(!ev||!ev.id||seen.has(ev.id+(ev.t||"")))return false;
+    if(!["req","mood","ans"].includes(ev.t)||!SIDES[ev.side])return false;
+    seen.add(ev.id+ev.t);events.push(ev);events.sort((a,b)=>a.at-b.at);return true;
+  }
+  function state(){
+    const reqs={},moods={her:null,him:null},list=[];
+    for(const e of events){
+      if(e.t==="req"){reqs[e.id]={...e,status:"new"};list.push(reqs[e.id])}
+      else if(e.t==="mood"){moods[e.side]=e;list.push({...e,status:"seen"})}
+      else if(e.t==="ans"&&reqs[e.ref]&&reqs[e.ref].side!==e.side)reqs[e.ref].status=e.status;
+    }
+    return {list:list.reverse(),moods};
+  }
+  function labelOf(e){return e.t==="mood"?"Mood: "+(moodBy[e.code]?.label||e.label||e.code):(allKeys[e.code]?.label||e.label||e.code)}
+  function colorOf(e){return e.t==="mood"?(moodBy[e.code]?.c||"--k-violet"):(allKeys[e.code]?.c||"--k-amber")}
+  function render(){
+    const {list,moods}=state();
+    for(const b of $("moods").children)b.setAttribute("aria-pressed",moods[side]?.code===b.dataset.code);
+    const pm=moods[S.partner];
+    $("lcd-mood").textContent="MOOD: "+(pm?(moodBy[pm.code]?.label||pm.code).toUpperCase()+"  ("+ago(pm.at)+")":"--");
+    const inc=list.find(e=>e.side!==side);
+    if(inc)readout((inc.urgent?"!! ":"")+labelOf(inc).toUpperCase(),(inc.note?`"${inc.note}" · `:"")+ago(inc.at));
+    else readout("--",live?"Nothing from "+S.partnerName+" yet.":"Connecting…");
+    const log=$("log");log.replaceChildren();
+    if(!list.length)log.append(el("div","empty",live?"No signals in the last 12 hours. What you send and what "+S.partnerName+" sends land here.":"Connecting to the box…"));
+    for(const e of list.slice(0,40)){
+      const incoming=e.side!==side;
+      const row=el("div","entry"+(e.urgent?" urgent":"")+(incoming?" in":""));row.style.setProperty("--c",`var(${colorOf(e)})`);
+      row.append(el("span","t",hhmm(e.at)));
+      const what=el("div","what");const b=el("b");
+      b.append(el("span","dir",incoming?"From "+S.partnerName:"You sent"),document.createTextNode(labelOf(e)));
+      what.append(b,el("p",null,e.note||ago(e.at)));row.append(what);
+      const acts=el("div","acts");
+      if(e.urgent)acts.append(el("span","chip urg","Urgent"));
+      if(e.t==="req"&&incoming&&e.status==="new"){
+        const a=el("button","btn go","On it");a.onclick=()=>answer(e,"onit");
+        const c=el("button","btn no","Can't now");c.onclick=()=>answer(e,"cant");acts.append(a,c);
+      }else if(e.t==="req"){
+        const label={new:"Sent",onit:"On it",cant:"Can't now"}[e.status]||e.status;
+        acts.append(el("span","chip "+(e.status==="onit"?"onit":e.status==="cant"?"cant":""),label));
+      }
+      row.append(acts);log.append(row);
+    }
+    const open=list.filter(e=>e.t==="req"&&e.side!==side&&e.status==="new");
+    $("led").className="led "+(live?(open.length?"warn":"on"):"");
+    document.title=open.length?`(${open.length}) Signal Box`:"Signal Box";
+  }
+  render();
+
+  // ----- live feed from ntfy (keeps the last 12 hours) -----
+  let lastSeen=0;
+  function connect(){
+    const es=new EventSource(`${NTFY}/${topic("log")}/sse?since=${lastSeen?lastSeen:"12h"}`);
+    es.onopen=()=>{live=true;status("");render()};
+    es.onmessage=(m)=>{
+      let msg;try{msg=JSON.parse(m.data)}catch{return}
+      if(msg.event!=="message")return;
+      lastSeen=Math.max(lastSeen,msg.time||0);
+      let ev;try{ev=JSON.parse(msg.message)}catch{return}
+      if(typeof ev!=="object"||!ev)return;
+      ev.at=Number(ev.at)||msg.time*1000;
+      ["note","label","code","ref","status","id","t","side"].forEach(k=>{if(ev[k]!=null)ev[k]=String(ev[k]).slice(0,200)});
+      const fresh=ingest(ev);
+      if(fresh&&live&&ev.side!==side&&Date.now()-ev.at<60000){
+        const text=(ev.urgent?"URGENT: ":"")+S.partnerLabel+": "+(ev.t==="ans"?(ev.status==="onit"?"On it":"Can't now"):labelOf(ev))+(ev.note?" — "+ev.note:"");
+        toast(text);if(soundOn)beep(ev.urgent);
+      }
+      render();
+    };
+    es.onerror=()=>{live=false;render();status("Reconnecting…");es.close();setTimeout(connect,3000)};
+  }
+  connect();
+}
+</script>
+</body>
+</html>
